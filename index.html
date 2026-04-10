@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AR模型摆放专业工具 - 完整版</title>
+    <style>
+        * {
+            user-select: none;
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        /* 可调整大小的面板 */
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 450px;
+            min-width: 320px;
+            max-width: 90vw;
+            height: auto;
+            min-height: 500px;
+            max-height: 90vh;
+            background: rgba(30, 30, 40, 0.98);
+            backdrop-filter: blur(20px);
+            border-radius: 16px;
+            color: white;
+            z-index: 10;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.15);
+            pointer-events: auto;
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* 自定义调整大小手柄 */
+        .resize-handle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 20px;
+            height: 20px;
+            cursor: nw-resize;
+            background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.3) 50%);
+            border-radius: 0 0 16px 0;
+            pointer-events: auto;
+            z-index: 20;
+        }
+        
+        .resize-handle:hover {
+            background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.6) 50%);
+        }
+        
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            cursor: move;
+            background: rgba(40, 40, 50, 0.95);
+            border-radius: 16px 16px 0 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            flex-shrink: 0;
+        }
+        
+        .panel-header h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        
+        .panel-header-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .panel-header-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 16px;
+        }
+        
+        .panel-header-btn:hover {
+            background: rgba(255,255,255,0.25);
+        }
+        
+        .panel-header-btn.close {
+            background: rgba(244, 67, 54, 0.6);
+        }
+        
+        .panel-header-btn.close:hover {
+            background: #f44336;
+        }
+        
+        .panel-content {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-content.minimized {
+            display: none;
+        }
+        
+        .panel-scroll {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 16px;
+        }
+        
+        /* 自定义滚动条 */
+        .panel-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .panel-scroll::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.3);
+            border-radius: 3px;
+        }
+        
+        .panel-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 3px;
+        }
+        
+        .panel-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.5);
+        }
+        
+        .control-group {
+            margin-bottom: 16px;
+        }
+        
+        .control-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #ddd;
+            font-size: 12px;
+        }
+        
+        input, select, textarea {
+            background: rgba(0,0,0,0.6);
+            border: 1px solid #555;
+            color: white;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #2196f3;
+        }
+        
+        button {
+            background: #4caf50;
+            border: none;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+            margin-right: 6px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        
+        button:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.05);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button.danger {
+            background: #f44336;
+        }
+        
+        button.primary {
+            background: #2196f3;
+        }
+        
+        button.active {
+            background: #ff5722;
+            box-shadow: 0 0 8px rgba(255,87,34,0.5);
+        }
+        
+        .coord-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 5px;
+        }
+        
+        .coord-item {
+            flex: 1;
+        }
+        
+        .coord-item input {
+            width: 100%;
+            padding: 6px 8px;
+            font-size: 11px;
+        }
+        
+        .coord-item input.editable {
+            background: rgba(33, 150, 243, 0.2);
+            border-color: #2196f3;
+            cursor: text;
+        }
+        
+        .param-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .param-buttons button {
+            flex: 1;
+            margin: 0;
+        }
+        
+        .status-bar {
+            font-size: 11px;
+            margin-top: 12px;
+            text-align: center;
+            color: #aaa;
+            border-top: 1px solid #444;
+            padding-top: 10px;
+        }
+        
+        .model-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+            max-height: 120px;
+            overflow-y: auto;
+            padding: 4px;
+        }
+        
+        .model-badge {
+            background: rgba(58, 58, 74, 0.8);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid transparent;
+        }
+        
+        .model-badge.active {
+            background: #2196f3;
+            border-color: #fff;
+            box-shadow: 0 0 8px rgba(33,150,243,0.5);
+        }
+        
+        .model-badge .remove-icon {
+            cursor: pointer;
+            font-weight: bold;
+            opacity: 0.7;
+            font-size: 14px;
+        }
+        
+        .model-badge .remove-icon:hover {
+            opacity: 1;
+        }
+        
+        .gizmo-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        
+        .gizmo-btn {
+            flex: 1;
+            background: #2c3e50;
+            margin: 0;
+            text-align: center;
+        }
+        
+        .gizmo-btn.active {
+            background: #e67e22;
+        }
+        
+        .marker-preview {
+            background: rgba(0,0,0,0.5);
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+        
+        .marker-image {
+            max-width: 100%;
+            max-height: 120px;
+            border-radius: 8px;
+            margin-top: 8px;
+            cursor: pointer;
+            object-fit: contain;
+        }
+        
+        .info-badge {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            padding: 8px 16px;
+            border-radius: 24px;
+            color: white;
+            font-size: 12px;
+            z-index: 10;
+            pointer-events: none;
+            font-family: monospace;
+        }
+        
+        .shortcut-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            color: #aaa;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        #loader {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            padding: 12px 24px;
+            border-radius: 30px;
+            color: white;
+            z-index: 20;
+            font-size: 14px;
+            pointer-events: none;
+        }
+        
+        .upload-area {
+            border: 2px dashed #555;
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+        }
+        
+        .upload-area:hover {
+            border-color: #2196f3;
+            background: rgba(33,150,243,0.1);
+        }
+        
+        .upload-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .upload-buttons button {
+            flex: 1;
+            margin: 0;
+        }
+        
+        .frame-selector {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            align-items: center;
+        }
+        
+        .frame-selector input {
+            flex: 1;
+        }
+        
+        .preview-video {
+            width: 100%;
+            max-height: 150px;
+            border-radius: 8px;
+            margin-top: 8px;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .button-group button {
+            flex: 1;
+        }
+        
+        .param-section {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 8px;
+        }
+        
+        .param-title {
+            font-size: 11px;
+            color: #ffaa66;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="info-badge" id="infoBadge">
+        🎯 移动模式 (G) | 未选中模型 | 未设置识别图
+    </div>
+    <div class="shortcut-hint">
+        ⌨️ G-移动 | R-旋转 | S-缩放 | Delete-删除 | 可手动输入参数 | 拖拽右下角调整大小
+    </div>
+    <div id="loader" style="display: none;">⏳ 处理中...</div>
+
+    <div id="controls">
+        <div class="resize-handle" id="resizeHandle"></div>
+        <div class="panel-header" id="panelHeader">
+            <h3>📐 AR模型摆放工具 (支持手动输入参数)</h3>
+            <div class="panel-header-buttons">
+                <div class="panel-header-btn minimize" id="minimizeBtn" title="最小化">─</div>
+                <div class="panel-header-btn close" id="closeBtn" title="关闭">✕</div>
+            </div>
+        </div>
+        <div class="panel-content" id="panelContent">
+            <div class="panel-scroll" id="panelScroll">
+                <!-- 识别图来源选择 -->
+                <div class="control-group">
+                    <label>🖼️ 识别图来源</label>
+                    <div class="upload-buttons">
+                        <button id="videoUploadBtn" class="primary">📹 上传视频</button>
+                        <button id="imageUploadBtn" class="primary">🖼️ 上传图片</button>
+                    </div>
+                    
+                    <div id="videoUploadArea" class="upload-area" style="display: none;">
+                        📁 点击上传视频文件
+                        <input type="file" id="videoInput" accept="video/*" style="display: none;">
+                    </div>
+                    <div id="videoPreview" style="display: none;">
+                        <video id="uploadedVideo" controls style="width: 100%; max-height: 150px; border-radius: 8px;"></video>
+                        <div class="frame-selector">
+                            <input type="range" id="frameSlider" min="0" max="100" value="0" step="1">
+                            <button id="extractFrameBtn" class="primary">提取当前帧</button>
+                        </div>
+                    </div>
+                    
+                    <div id="imageUploadArea" class="upload-area" style="display: none;">
+                        📁 点击上传识别图图片
+                        <input type="file" id="imageInput" accept="image/*" style="display: none;">
+                    </div>
+                </div>
+                
+                <!-- 识别图预览 -->
+                <div class="marker-preview" id="markerPreviewArea" style="display: none;">
+                    <label>✅ 当前识别图</label>
+                    <img id="markerPreviewImg" class="marker-image">
+                    <div style="margin-top: 8px;">
+                        <input type="text" id="finalMarkerUrl" placeholder="识别图最终URL (导出用)" value="">
+                        <div class="button-group" style="margin-top: 8px;">
+                            <button id="downloadMarkerBtn">💾 下载识别图</button>
+                            <button id="applyMarkerBtn" class="primary">✓ 应用到场景</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Gizmo模式切换 -->
+                <div class="gizmo-toolbar">
+                    <button id="modeTranslate" class="gizmo-btn active">📐 移动 (G)</button>
+                    <button id="modeRotate" class="gizmo-btn">🔄 旋转 (R)</button>
+                    <button id="modeScale" class="gizmo-btn">📏 缩放 (S)</button>
+                </div>
+                
+                <div class="control-group">
+                    <label>📦 模型列表 (点击选中)</label>
+                    <div class="model-list" id="modelList"></div>
+                </div>
+                
+                <div class="control-group">
+                    <label>➕ 添加模型</label>
+                    <div class="button-group">
+                        <button id="addCubeBtn" class="primary">🧊 立方体</button>
+                        <button id="addSphereBtn" class="primary">⚪ 球体</button>
+                        <button id="uploadLocalBtn" class="primary">📁 上传GLB</button>
+                        <input type="file" id="localFileInput" accept=".glb,.gltf" style="display: none;">
+                    </div>
+                    <div style="margin-top: 8px; display: flex; gap: 6px;">
+                        <input type="text" id="modelUrlInput" placeholder="输入模型URL (GLB/GLTF)" style="flex:2;">
+                        <button id="loadUrlBtn" style="flex:1">加载</button>
+                    </div>
+                </div>
+                
+                <!-- 手动参数输入区域 -->
+                <div class="param-section">
+                    <div class="param-title">✏️ 手动输入参数 (支持实时更新)</div>
+                    <div class="control-group">
+                        <label>📍 位置 (XYZ)</label>
+                        <div class="coord-group">
+                            <div class="coord-item">X: <input type="number" id="manualPosX" step="0.01" class="editable" placeholder="0"></div>
+                            <div class="coord-item">Y: <input type="number" id="manualPosY" step="0.01" class="editable" placeholder="0"></div>
+                            <div class="coord-item">Z: <input type="number" id="manualPosZ" step="0.01" class="editable" placeholder="0"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>🔄 旋转 (角度)</label>
+                        <div class="coord-group">
+                            <div class="coord-item">X: <input type="number" id="manualRotX" step="1" class="editable" placeholder="0"></div>
+                            <div class="coord-item">Y: <input type="number" id="manualRotY" step="1" class="editable" placeholder="0"></div>
+                            <div class="coord-item">Z: <input type="number" id="manualRotZ" step="1" class="editable" placeholder="0"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>📏 缩放 (倍数)</label>
+                        <div class="coord-group">
+                            <div class="coord-item">X: <input type="number" id="manualSclX" step="0.01" class="editable" placeholder="1"></div>
+                            <div class="coord-item">Y: <input type="number" id="manualSclY" step="0.01" class="editable" placeholder="1"></div>
+                            <div class="coord-item">Z: <input type="number" id="manualSclZ" step="0.01" class="editable" placeholder="1"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="param-buttons">
+                        <button id="applyManualBtn" class="primary">✓ 应用参数到模型</button>
+                        <button id="syncFromModelBtn">🔄 从当前模型同步</button>
+                    </div>
+                </div>
+                
+                <!-- 实时显示区域 (只读) -->
+                <div class="param-section">
+                    <div class="param-title">📊 当前模型实时值 (拖拽Gizmo自动更新)</div>
+                    <div class="control-group">
+                        <label>📍 位置</label>
+                        <div class="coord-group">
+                            <div class="coord-item">X: <input type="number" id="posX" step="0.01" readonly style="background:#1a1a2a;"></div>
+                            <div class="coord-item">Y: <input type="number" id="posY" step="0.01" readonly></div>
+                            <div class="coord-item">Z: <input type="number" id="posZ" step="0.01" readonly></div>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>🔄 旋转</label>
+                        <div class="coord-group">
+                            <div class="coord-item">X: <input type="number" id="rotX" step="1" readonly></div>
+                            <div class="coord-item">Y: <input type="number" id="rotY" step="1" readonly></div>
+                            <div class="coord-item">Z: <input type="number" id="rotZ" step="1" readonly></div>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>📏 缩放</label>
+                        <div class="coord-group">
+                            <div class="coord-item">X: <input type="number" id="sclX" step="0.01" readonly></div>
+                            <div class="coord-item">Y: <input type="number" id="sclY" step="0.01" readonly></div>
+                            <div class="coord-item">Z: <input type="number" id="sclZ" step="0.01" readonly></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="button-group">
+                    <button id="deleteBtn" class="danger" style="flex:1">🗑️ 删除 (Del)</button>
+                    <button id="exportBtn" style="flex:1">📋 导出XR-Frame配置</button>
+                    <button id="resetCameraBtn" style="flex:1">🎥 重置相机</button>
+                </div>
+                
+                <div class="status-bar" id="statusMsg">
+                    💡 流程: 上传识别图 → 添加模型 → 拖拽Gizmo或手动输入参数 → 导出配置
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { TransformControls } from 'three/addons/controls/TransformControls.js';
+        
+        // --- 初始化场景 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111122);
+        scene.fog = new THREE.FogExp2(0x111122, 0.008);
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(3, 2, 4);
+        camera.lookAt(0, 0, 0);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        const orbitControls = new OrbitControls(camera, renderer.domElement);
+        orbitControls.enableDamping = true;
+        orbitControls.screenSpacePanning = true;
+        
+        const transformControls = new TransformControls(camera, renderer.domElement);
+        transformControls.addEventListener('dragging-changed', (event) => {
+            orbitControls.enabled = !event.value;
+        });
+        transformControls.addEventListener('objectChange', () => {
+            updateUITransform();
+            syncManualInputs();
+        });
+        scene.add(transformControls);
+        
+        // 辅助元素
+        const gridHelper = new THREE.GridHelper(8, 20, 0x88aaff, 0x335588);
+        gridHelper.position.y = -0.02;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.4;
+        scene.add(gridHelper);
+        
+        const axesHelper = new THREE.AxesHelper(1.2);
+        scene.add(axesHelper);
+        
+        const ringGeo = new THREE.RingGeometry(0.6, 1.2, 32);
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0x3399ff, side: THREE.DoubleSide, transparent: true, opacity: 0.3 });
+        const groundRing = new THREE.Mesh(ringGeo, ringMat);
+        groundRing.rotation.x = -Math.PI / 2;
+        groundRing.position.y = -0.03;
+        scene.add(groundRing);
+        
+        // 灯光
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        mainLight.position.set(3, 5, 2);
+        mainLight.castShadow = true;
+        scene.add(mainLight);
+        
+        const fillLight = new THREE.PointLight(0x4466cc, 0.4);
+        fillLight.position.set(-1, 1, 2);
+        scene.add(fillLight);
+        
+        const backLight = new THREE.PointLight(0xffaa66, 0.3);
+        backLight.position.set(0, 1, -2);
+        scene.add(backLight);
+        
+        // 识别图平面
+        let markerPlane = null;
+        let currentMarkerDataURL = null;
+        
+        function createMarkerPlane(imageUrl) {
+            if (markerPlane) scene.remove(markerPlane);
+            const texture = new THREE.TextureLoader().load(imageUrl);
+            const material = new THREE.MeshStandardMaterial({ map: texture, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
+            const geometry = new THREE.PlaneGeometry(1, 1);
+            const plane = new THREE.Mesh(geometry, material);
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.y = 0;
+            plane.receiveShadow = true;
+            scene.add(plane);
+            markerPlane = plane;
+            return plane;
+        }
+        
+        // 数据管理
+        let models = [];
+        let currentModel = null;
+        let nextId = 1;
+        
+        // DOM 元素
+        const modelListDiv = document.getElementById('modelList');
+        const posX = document.getElementById('posX');
+        const posY = document.getElementById('posY');
+        const posZ = document.getElementById('posZ');
+        const rotX = document.getElementById('rotX');
+        const rotY = document.getElementById('rotY');
+        const rotZ = document.getElementById('rotZ');
+        const sclX = document.getElementById('sclX');
+        const sclY = document.getElementById('sclY');
+        const sclZ = document.getElementById('sclZ');
+        
+        // 手动输入元素
+        const manualPosX = document.getElementById('manualPosX');
+        const manualPosY = document.getElementById('manualPosY');
+        const manualPosZ = document.getElementById('manualPosZ');
+        const manualRotX = document.getElementById('manualRotX');
+        const manualRotY = document.getElementById('manualRotY');
+        const manualRotZ = document.getElementById('manualRotZ');
+        const manualSclX = document.getElementById('manualSclX');
+        const manualSclY = document.getElementById('manualSclY');
+        const manualSclZ = document.getElementById('manualSclZ');
+        const applyManualBtn = document.getElementById('applyManualBtn');
+        const syncFromModelBtn = document.getElementById('syncFromModelBtn');
+        
+        const deleteBtn = document.getElementById('deleteBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const resetCameraBtn = document.getElementById('resetCameraBtn');
+        const addCubeBtn = document.getElementById('addCubeBtn');
+        const addSphereBtn = document.getElementById('addSphereBtn');
+        const uploadLocalBtn = document.getElementById('uploadLocalBtn');
+        const localFileInput = document.getElementById('localFileInput');
+        const loadUrlBtn = document.getElementById('loadUrlBtn');
+        const modelUrlInput = document.getElementById('modelUrlInput');
+        const statusSpan = document.getElementById('statusMsg');
+        const infoBadge = document.getElementById('infoBadge');
+        const loaderDiv = document.getElementById('loader');
+        
+        // 识别图相关
+        const videoUploadBtn = document.getElementById('videoUploadBtn');
+        const imageUploadBtn = document.getElementById('imageUploadBtn');
+        const videoUploadArea = document.getElementById('videoUploadArea');
+        const imageUploadArea = document.getElementById('imageUploadArea');
+        const videoInput = document.getElementById('videoInput');
+        const imageInput = document.getElementById('imageInput');
+        const videoPreview = document.getElementById('videoPreview');
+        const uploadedVideo = document.getElementById('uploadedVideo');
+        const frameSlider = document.getElementById('frameSlider');
+        const extractFrameBtn = document.getElementById('extractFrameBtn');
+        const markerPreviewArea = document.getElementById('markerPreviewArea');
+        const markerPreviewImg = document.getElementById('markerPreviewImg');
+        const finalMarkerUrl = document.getElementById('finalMarkerUrl');
+        const downloadMarkerBtn = document.getElementById('downloadMarkerBtn');
+        const applyMarkerBtn = document.getElementById('applyMarkerBtn');
+        
+        // 从当前模型同步到手动输入框
+        function syncManualInputs() {
+            if (!currentModel) {
+                manualPosX.value = manualPosY.value = manualPosZ.value = '';
+                manualRotX.value = manualRotY.value = manualRotZ.value = '';
+                manualSclX.value = manualSclY.value = manualSclZ.value = '';
+                return;
+            }
+            manualPosX.value = currentModel.position.x.toFixed(3);
+            manualPosY.value = currentModel.position.y.toFixed(3);
+            manualPosZ.value = currentModel.position.z.toFixed(3);
+            manualRotX.value = (currentModel.rotation.x * 180 / Math.PI).toFixed(1);
+            manualRotY.value = (currentModel.rotation.y * 180 / Math.PI).toFixed(1);
+            manualRotZ.value = (currentModel.rotation.z * 180 / Math.PI).toFixed(1);
+            manualSclX.value = currentModel.scale.x.toFixed(3);
+            manualSclY.value = currentModel.scale.y.toFixed(3);
+            manualSclZ.value = currentModel.scale.z.toFixed(3);
+        }
+        
+        // 应用手动输入到模型
+        function applyManualToModel() {
+            if (!currentModel) {
+                statusSpan.innerHTML = '⚠️ 请先选中一个模型';
+                return;
+            }
+            
+            const newPos = new THREE.Vector3(
+                parseFloat(manualPosX.value) || 0,
+                parseFloat(manualPosY.value) || 0,
+                parseFloat(manualPosZ.value) || 0
+            );
+            const newRot = new THREE.Euler(
+                (parseFloat(manualRotX.value) || 0) * Math.PI / 180,
+                (parseFloat(manualRotY.value) || 0) * Math.PI / 180,
+                (parseFloat(manualRotZ.value) || 0) * Math.PI / 180,
+                'XYZ'
+            );
+            const newScale = new THREE.Vector3(
+                parseFloat(manualSclX.value) || 1,
+                parseFloat(manualSclY.value) || 1,
+                parseFloat(manualSclZ.value) || 1
+            );
+            
+            currentModel.position.copy(newPos);
+            currentModel.rotation.copy(newRot);
+            currentModel.scale.copy(newScale);
+            
+            updateUITransform();
+            statusSpan.innerHTML = `✅ 已应用手动参数到模型: ${currentModel.userData.name}`;
+        }
+        
+        // 更新UI显示
+        function updateUITransform() {
+            if (!currentModel) {
+                posX.value = posY.value = posZ.value = '';
+                rotX.value = rotY.value = rotZ.value = '';
+                sclX.value = sclY.value = sclZ.value = '';
+                return;
+            }
+            posX.value = currentModel.position.x.toFixed(3);
+            posY.value = currentModel.position.y.toFixed(3);
+            posZ.value = currentModel.position.z.toFixed(3);
+            rotX.value = (currentModel.rotation.x * 180 / Math.PI).toFixed(1);
+            rotY.value = (currentModel.rotation.y * 180 / Math.PI).toFixed(1);
+            rotZ.value = (currentModel.rotation.z * 180 / Math.PI).toFixed(1);
+            sclX.value = currentModel.scale.x.toFixed(3);
+            sclY.value = currentModel.scale.y.toFixed(3);
+            sclZ.value = currentModel.scale.z.toFixed(3);
+        }
+        
+        // Gizmo模式
+        const modeTranslate = document.getElementById('modeTranslate');
+        const modeRotate = document.getElementById('modeRotate');
+        const modeScale = document.getElementById('modeScale');
+        let currentMode = 'translate';
+        
+        function setTransformMode(mode) {
+            currentMode = mode;
+            transformControls.setMode(mode);
+            modeTranslate.classList.remove('active');
+            modeRotate.classList.remove('active');
+            modeScale.classList.remove('active');
+            if (mode === 'translate') modeTranslate.classList.add('active');
+            if (mode === 'rotate') modeRotate.classList.add('active');
+            if (mode === 'scale') modeScale.classList.add('active');
+            updateInfoBadge();
+        }
+        
+        function updateInfoBadge() {
+            const modeName = currentMode === 'translate' ? '移动' : currentMode === 'rotate' ? '旋转' : '缩放';
+            infoBadge.innerHTML = `🎯 ${modeName}模式 (${currentMode === 'translate' ? 'G' : currentMode === 'rotate' ? 'R' : 'S'}) | ${currentModel ? `选中: ${currentModel.userData.name}` : '未选中模型'} | ${markerPlane ? '✓识别图已设置' : '未设置识别图'}`;
+        }
+        
+        function selectModel(model) {
+            if (currentModel === model) return;
+            currentModel = model;
+            transformControls.detach();
+            if (model) {
+                transformControls.attach(model);
+                updateUITransform();
+                syncManualInputs();
+                updateInfoBadge();
+            } else {
+                updateUITransform();
+                syncManualInputs();
+                updateInfoBadge();
+            }
+            updateModelListUI();
+        }
+        
+        function updateModelListUI() {
+            modelListDiv.innerHTML = '';
+            models.forEach(model => {
+                const badge = document.createElement('div');
+                badge.className = 'model-badge';
+                if (currentModel === model) badge.classList.add('active');
+                badge.innerHTML = `${model.userData.name} <span class="remove-icon" data-id="${model.userData.id}">✕</span>`;
+                badge.onclick = (e) => {
+                    if (e.target.classList.contains('remove-icon')) return;
+                    selectModel(model);
+                };
+                badge.querySelector('.remove-icon').onclick = (e) => {
+                    e.stopPropagation();
+                    removeModel(model);
+                };
+                modelListDiv.appendChild(badge);
+            });
+            statusSpan.innerHTML = `📦 ${models.length}个模型 | ${currentModel ? `当前: ${currentModel.userData.name}` : '未选中'}`;
+        }
+        
+        function removeModel(model) {
+            const index = models.indexOf(model);
+            if (index !== -1) {
+                models.splice(index, 1);
+                if (transformControls.object === model) {
+                    transformControls.detach();
+                    currentModel = null;
+                }
+                scene.remove(model);
+                if (models.length > 0) selectModel(models[0]);
+                else selectModel(null);
+                updateModelListUI();
+            }
+        }
+        
+        function addGeometry(type, name, color) {
+            let geometry = type === 'cube' ? new THREE.BoxGeometry(0.5, 0.5, 0.5) : new THREE.SphereGeometry(0.3, 32, 32);
+            const material = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.3 });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.castShadow = true;
+            mesh.userData = { id: nextId++, name, type: 'geometry' };
+            mesh.position.set(0, 0.2, 0);
+            scene.add(mesh);
+            models.push(mesh);
+            selectModel(mesh);
+            updateModelListUI();
+            statusSpan.innerHTML = `✅ 已添加: ${name}`;
+            return mesh;
+        }
+        
+        function loadGLTFModel(url, name) {
+            showLoading(true, `加载: ${name}...`);
+            const loader = new GLTFLoader();
+            loader.load(url, (gltf) => {
+                const model = gltf.scene;
+                model.userData = { id: nextId++, name, type: 'gltf', url };
+                model.traverse(child => { if (child.isMesh) child.castShadow = true; });
+                model.position.set(0, 0.2, 0);
+                model.scale.set(0.5, 0.5, 0.5);
+                scene.add(model);
+                models.push(model);
+                selectModel(model);
+                updateModelListUI();
+                showLoading(false);
+                statusSpan.innerHTML = `✅ 加载成功: ${name}`;
+            }, undefined, (error) => {
+                showLoading(false);
+                statusSpan.innerHTML = `❌ 加载失败: ${error.message}`;
+                console.error(error);
+            });
+        }
+        
+        function showLoading(show, text = '处理中...') {
+            loaderDiv.style.display = show ? 'block' : 'none';
+            if (show) loaderDiv.innerText = text;
+        }
+        
+        // 导出配置
+        function exportConfig() {
+            const markerUrl = finalMarkerUrl.value.trim();
+            if (!markerUrl) {
+                statusSpan.innerHTML = '⚠️ 请先设置识别图URL (可下载后上传到服务器)';
+                return;
+            }
+            
+            const exportData = models.map(model => ({
+                id: `marker_${model.userData.id}`,
+                name: model.userData.name,
+                modelUrl: model.userData.url || (model.userData.type === 'geometry' ? 'geometry' : ''),
+                markerUrl: markerUrl,
+                position: `${model.position.x.toFixed(3)} ${model.position.y.toFixed(3)} ${model.position.z.toFixed(3)}`,
+                scale: `${model.scale.x.toFixed(3)} ${model.scale.y.toFixed(3)} ${model.scale.z.toFixed(3)}`,
+                rotation: `${(model.rotation.x * 180 / Math.PI).toFixed(1)} ${(model.rotation.y * 180 / Math.PI).toFixed(1)} ${(model.rotation.z * 180 / Math.PI).toFixed(1)}`,
+                autoPlay: true
+            }));
+            
+            const jsonStr = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([jsonStr], { type: "application/json" });
+            const a = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            a.href = url;
+            a.download = `ar_config_${new Date().toISOString().slice(0,19)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            statusSpan.innerHTML = '✅ 配置已导出，可直接用于微信小程序XR-Frame组件的arConfig';
+        }
+        
+        function handleLocalFile(file) {
+            if (!file) return;
+            const name = file.name.replace(/\.(glb|gltf)$/i, '');
+            const url = URL.createObjectURL(file);
+            showLoading(true, `上传: ${name}...`);
+            const loader = new GLTFLoader();
+            loader.load(url, (gltf) => {
+                const model = gltf.scene;
+                model.userData = { id: nextId++, name, type: 'local', url: 'local' };
+                model.traverse(child => { if (child.isMesh) child.castShadow = true; });
+                model.position.set(0, 0.2, 0);
+                model.scale.set(0.5, 0.5, 0.5);
+                scene.add(model);
+                models.push(model);
+                selectModel(model);
+                updateModelListUI();
+                showLoading(false);
+                statusSpan.innerHTML = `✅ 本地模型: ${name}`;
+                URL.revokeObjectURL(url);
+            }, undefined, (error) => {
+                showLoading(false);
+                statusSpan.innerHTML = `❌ 加载失败: ${error.message}`;
+                URL.revokeObjectURL(url);
+            });
+        }
+        
+        // 切换上传方式
+        videoUploadBtn.addEventListener('click', () => {
+            videoUploadArea.style.display = 'block';
+            imageUploadArea.style.display = 'none';
+            videoPreview.style.display = 'none';
+        });
+        
+        imageUploadBtn.addEventListener('click', () => {
+            videoUploadArea.style.display = 'none';
+            imageUploadArea.style.display = 'block';
+            videoPreview.style.display = 'none';
+        });
+        
+        videoUploadArea.addEventListener('click', () => videoInput.click());
+        videoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            uploadedVideo.src = url;
+            uploadedVideo.onloadedmetadata = () => {
+                videoPreview.style.display = 'block';
+                frameSlider.max = Math.floor(uploadedVideo.duration * 30);
+                statusSpan.innerHTML = '视频已加载，拖动滑块选择帧，点击提取识别图';
+            };
+        });
+        
+        imageUploadArea.addEventListener('click', () => imageInput.click());
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                currentMarkerDataURL = event.target.result;
+                markerPreviewImg.src = currentMarkerDataURL;
+                markerPreviewArea.style.display = 'block';
+                finalMarkerUrl.value = currentMarkerDataURL;
+                statusSpan.innerHTML = '图片已加载，点击"应用到场景"显示识别图参考平面';
+            };
+            reader.readAsDataURL(file);
+        });
+        
+        extractFrameBtn.addEventListener('click', () => {
+            if (!uploadedVideo.src) return;
+            const time = frameSlider.value / 30;
+            uploadedVideo.currentTime = time;
+            uploadedVideo.onseeked = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = uploadedVideo.videoWidth;
+                canvas.height = uploadedVideo.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(uploadedVideo, 0, 0, canvas.width, canvas.height);
+                currentMarkerDataURL = canvas.toDataURL('image/jpeg', 0.9);
+                markerPreviewImg.src = currentMarkerDataURL;
+                markerPreviewArea.style.display = 'block';
+                finalMarkerUrl.value = currentMarkerDataURL;
+                statusSpan.innerHTML = '✅ 帧已提取，点击"应用到场景"显示识别图参考平面';
+            };
+        });
+        
+        applyMarkerBtn.addEventListener('click', () => {
+            if (!currentMarkerDataURL) {
+                statusSpan.innerHTML = '⚠️ 请先上传图片或提取视频帧';
+                return;
+            }
+            createMarkerPlane(currentMarkerDataURL);
+            updateInfoBadge();
+            statusSpan.innerHTML = '✅ 识别图已应用到场景 (半透明平面位于Y=0)';
+        });
+        
+        downloadMarkerBtn.addEventListener('click', () => {
+            if (!currentMarkerDataURL) return;
+            const a = document.createElement('a');
+            a.href = currentMarkerDataURL;
+            a.download = `marker_${Date.now()}.jpg`;
+            a.click();
+            statusSpan.innerHTML = '识别图已下载';
+        });
+        
+        // 手动输入事件绑定
+        applyManualBtn.addEventListener('click', applyManualToModel);
+        syncFromModelBtn.addEventListener('click', syncManualInputs);
+        
+        // 为手动输入框添加回车支持
+        const manualInputs = [manualPosX, manualPosY, manualPosZ, manualRotX, manualRotY, manualRotZ, manualSclX, manualSclY, manualSclZ];
+        manualInputs.forEach(input => {
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    applyManualToModel();
+                }
+            });
+        });
+        
+        // 其他事件绑定
+        deleteBtn.addEventListener('click', () => { if (currentModel) removeModel(currentModel); });
+        exportBtn.addEventListener('click', exportConfig);
+        resetCameraBtn.addEventListener('click', () => {
+            camera.position.set(3, 2, 4);
+            camera.lookAt(0, 0, 0);
+            orbitControls.target.set(0, 0, 0);
+            orbitControls.update();
+        });
+        addCubeBtn.addEventListener('click', () => addGeometry('cube', `立方体_${nextId}`, 0x4caf50));
+        addSphereBtn.addEventListener('click', () => addGeometry('sphere', `球体_${nextId}`, 0x2196f3));
+        uploadLocalBtn.addEventListener('click', () => localFileInput.click());
+        localFileInput.addEventListener('change', (e) => { if (e.target.files[0]) handleLocalFile(e.target.files[0]); localFileInput.value = ''; });
+        loadUrlBtn.addEventListener('click', () => {
+            const url = modelUrlInput.value.trim();
+            if (!url) { statusSpan.innerHTML = '⚠️ 请输入模型URL'; return; }
+            const name = url.split('/').pop().split('.')[0] || '模型';
+            loadGLTFModel(url, name);
+        });
+        
+        modeTranslate.addEventListener('click', () => setTransformMode('translate'));
+        modeRotate.addEventListener('click', () => setTransformMode('rotate'));
+        modeScale.addEventListener('click', () => setTransformMode('scale'));
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'g' || e.key === 'G') setTransformMode('translate');
+            else if (e.key === 'r' || e.key === 'R') setTransformMode('rotate');
+            else if (e.key === 's' || e.key === 'S') setTransformMode('scale');
+            else if (e.key === 'Delete') { if (currentModel) removeModel(currentModel); e.preventDefault(); }
+        });
+        
+        // 面板控制
+        const minimizeBtn = document.getElementById('minimizeBtn');
+        const closeBtn = document.getElementById('closeBtn');
+        const panelContent = document.getElementById('panelContent');
+        const controlsDiv = document.getElementById('controls');
+        let isMinimized = false;
+        let isClosed = false;
+        
+        minimizeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isMinimized = !isMinimized;
+            panelContent.classList.toggle('minimized', isMinimized);
+            minimizeBtn.innerHTML = isMinimized ? '□' : '─';
+        });
+        
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isClosed = !isClosed;
+            if (isClosed) {
+                controlsDiv.style.display = 'none';
+                closeBtn.innerHTML = '▼';
+                const reopenBtn = document.createElement('div');
+                reopenBtn.id = 'reopenBtn';
+                reopenBtn.innerHTML = '⚙️ 打开工具';
+                reopenBtn.style.cssText = `position: absolute; bottom: 20px; right: 20px; background: #2196f3; padding: 10px 20px; border-radius: 30px; color: white; cursor: pointer; z-index: 10; font-size: 14px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.3);`;
+                reopenBtn.onclick = () => {
+                    controlsDiv.style.display = 'block';
+                    isClosed = false;
+                    closeBtn.innerHTML = '✕';
+                    reopenBtn.remove();
+                };
+                document.body.appendChild(reopenBtn);
+            } else {
+                controlsDiv.style.display = 'block';
+                closeBtn.innerHTML = '✕';
+                const reopenBtn = document.getElementById('reopenBtn');
+                if (reopenBtn) reopenBtn.remove();
+            }
+        });
+        
+        // 拖拽面板
+        let isDraggingPanel = false;
+        let dragOffsetX = 0, dragOffsetY = 0;
+        const panelHeader = document.getElementById('panelHeader');
+        panelHeader.addEventListener('mousedown', (e) => {
+            if (e.target === minimizeBtn || e.target === closeBtn || e.target.parentElement === minimizeBtn || e.target.parentElement === closeBtn) return;
+            isDraggingPanel = true;
+            const rect = controlsDiv.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left;
+            dragOffsetY = e.clientY - rect.top;
+            controlsDiv.style.transition = 'none';
+            document.body.style.userSelect = 'none';
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!isDraggingPanel) return;
+            let left = e.clientX - dragOffsetX;
+            let top = e.clientY - dragOffsetY;
+            left = Math.max(0, Math.min(window.innerWidth - controlsDiv.offsetWidth, left));
+            top = Math.max(0, Math.min(window.innerHeight - controlsDiv.offsetHeight, top));
+            controlsDiv.style.left = left + 'px';
+            controlsDiv.style.right = 'auto';
+            controlsDiv.style.top = top + 'px';
+            controlsDiv.style.bottom = 'auto';
+        });
+        document.addEventListener('mouseup', () => {
+            isDraggingPanel = false;
+            controlsDiv.style.transition = '';
+            document.body.style.userSelect = '';
+        });
+        
+        // 调整大小功能
+        const resizeHandle = document.getElementById('resizeHandle');
+        let isResizing = false;
+        let startX, startY, startWidth, startHeight, startLeft, startTop;
+        
+        resizeHandle.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            isResizing = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startWidth = controlsDiv.offsetWidth;
+            startHeight = controlsDiv.offsetHeight;
+            startLeft = controlsDiv.offsetLeft;
+            startTop = controlsDiv.offsetTop;
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = 'nw-resize';
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            const deltaX = startX - e.clientX;
+            const deltaY = startY - e.clientY;
+            let newWidth = startWidth + deltaX;
+            let newHeight = startHeight + deltaY;
+            newWidth = Math.max(320, Math.min(window.innerWidth - startLeft, newWidth));
+            newHeight = Math.max(500, Math.min(window.innerHeight - startTop, newHeight));
+            controlsDiv.style.width = newWidth + 'px';
+            controlsDiv.style.height = newHeight + 'px';
+        });
+        
+        document.addEventListener('mouseup', () => {
+            isResizing = false;
+            document.body.style.userSelect = '';
+            document.body.style.cursor = '';
+        });
+        
+        // 添加默认模型
+        setTimeout(() => {
+            addGeometry('cube', '示例立方体', 0xffaa44);
+            addGeometry('sphere', '测试球体', 0x44aaff);
+        }, 100);
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            orbitControls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        setTransformMode('translate');
+        statusSpan.innerHTML = '✨ 工具已启动 | 支持手动输入参数 | 拖拽Gizmo或手动修改数值';
+    </script>
+</body>
+</html>
